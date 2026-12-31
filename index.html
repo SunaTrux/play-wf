@@ -1,0 +1,1033 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#f4f5f7">
+<title>プレイヤーズワークフロー</title>
+<style>
+  :root{
+    color-scheme:light;
+    --sans:-apple-system,BlinkMacSystemFont,'Hiragino Sans','Hiragino Kaku Gothic ProN','Noto Sans JP','Yu Gothic','Meiryo',system-ui,sans-serif;
+    --bg:#f4f5f7; --surface:#ffffff; --surface-2:#eff1f4;
+    --line:#e3e6eb; --line-strong:#c6ccd6;
+    --text:#14171c; --text-2:#566070; --text-3:#8a93a2;
+    --accent:#3b5bdb; --accent-soft:#e7ecff; --accent-text:#2f4ac2; --on-accent:#ffffff;
+    --danger:#d1344a; --danger-soft:#fdecef; --ok:#1f9d6a;
+    --shadow:0 1px 2px rgba(20,23,28,.05),0 8px 20px -12px rgba(20,23,28,.12);
+    --lift:0 10px 28px rgba(20,23,28,.22);
+  }
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme="light"]){
+      color-scheme:dark;
+      --bg:#0e1013; --surface:#16191f; --surface-2:#1f232b;
+      --line:#272c35; --line-strong:#3b4250;
+      --text:#eceef2; --text-2:#a3acba; --text-3:#6f7888;
+      --accent:#7d95ff; --accent-soft:#222b4d; --accent-text:#aebcff; --on-accent:#0b1020;
+      --danger:#ff6f84; --danger-soft:#2d1b21; --ok:#4cc38a;
+      --shadow:none; --lift:0 10px 28px rgba(0,0,0,.6);
+    }
+  }
+  :root[data-theme="dark"]{
+    color-scheme:dark;
+    --bg:#0e1013; --surface:#16191f; --surface-2:#1f232b;
+    --line:#272c35; --line-strong:#3b4250;
+    --text:#eceef2; --text-2:#a3acba; --text-3:#6f7888;
+    --accent:#7d95ff; --accent-soft:#222b4d; --accent-text:#aebcff; --on-accent:#0b1020;
+    --danger:#ff6f84; --danger-soft:#2d1b21; --ok:#4cc38a;
+    --shadow:none; --lift:0 10px 28px rgba(0,0,0,.6);
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  html{font-family:var(--sans);-webkit-text-size-adjust:100%;}
+  body{background:var(--bg);color:var(--text);font-family:var(--sans);font-size:16px;line-height:1.5;min-height:100vh;padding:28px 16px 64px;}
+  .wrap{max-width:480px;margin:0 auto;}
+  button,input,select,textarea{font-family:var(--sans);color:inherit;}
+  input,select,textarea{font-size:16px !important;}
+  button{cursor:pointer;}
+  button:focus-visible,.jack:focus-visible,.label:focus-visible,.txt:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px;}
+
+  /* ヘッダー */
+  header{display:flex;align-items:center;gap:12px;margin:4px 0 24px;}
+  .logo{width:40px;height:40px;flex-shrink:0;}
+  h1{font-size:20px;font-weight:700;margin:0;letter-spacing:.01em;line-height:1.25;}
+  .sub{font-size:13px;color:var(--text-2);margin-top:2px;}
+
+  /* ワーク(カード) */
+  .strip{background:var(--surface);border:1px solid var(--line);border-radius:16px;margin-bottom:14px;overflow:hidden;box-shadow:var(--shadow);}
+  .strip-head{position:relative;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px 10px 14px;min-height:56px;}
+  .strip-head.confirming{background:var(--danger-soft);}
+  .strip-name{display:flex;align-items:center;gap:8px;flex:1;min-width:0;font-size:17px;font-weight:650;}
+  .strip-name .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .toggle{background:none;border:none;color:inherit;font:inherit;text-align:left;padding:8px 0;}
+  .chev{display:inline-block;font-size:12px;color:var(--text-3);width:16px;flex-shrink:0;transition:transform .2s ease;}
+  .strip.collapsed .chev{transform:rotate(-90deg);}
+  .chev-btn{background:none;border:none;padding:6px 2px;display:flex;align-items:center;color:inherit;}
+  .strip-right{display:flex;align-items:center;gap:8px;flex-shrink:0;}
+  .progress{font-size:13px;color:var(--text-2);font-variant-numeric:tabular-nums;}
+  .progress.full{color:var(--ok);font-weight:600;}
+  .pbar{position:absolute;left:0;right:0;bottom:0;height:3px;background:var(--surface-2);}
+  .pbar i{display:block;height:100%;background:var(--accent);transition:width .25s ease;}
+  .pbar.full i{background:var(--ok);}
+  .icon-btn{width:36px;height:36px;border-radius:10px;border:none;background:transparent;color:var(--text-2);display:flex;align-items:center;justify-content:center;flex-shrink:0;}
+  .icon-btn:hover{background:var(--surface-2);color:var(--text);}
+  .icon-btn.on{background:var(--accent);color:var(--on-accent);}
+  .strip.collapsed .strip-head{min-height:56px;}
+  @media (prefers-reduced-motion: reduce){.chev,.pbar i{transition:none;}}
+
+  /* サブカテゴリ(タブ) */
+  .flow-bar{display:flex;gap:6px;padding:2px 14px 10px;overflow-x:auto;scrollbar-width:none;}
+  .flow-bar::-webkit-scrollbar{display:none;}
+  .flow-tab{flex-shrink:0;border:none;background:transparent;color:var(--text-2);font-size:14px;padding:6px 13px;border-radius:999px;white-space:nowrap;transition:background .15s ease,color .15s ease;}
+  .flow-tab:hover{color:var(--text);}
+  .flow-tab.active{background:var(--accent-soft);color:var(--accent-text);font-weight:650;}
+  .flow-tab.add{border:1px dashed var(--line-strong);color:var(--text-2);}
+  .flow-bar.editing{flex-wrap:wrap;overflow:visible;}
+  .flow-bar.editing .flow-tab:not(.add){touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;background:var(--surface-2);}
+  .flow-bar.editing .flow-tab.active{background:var(--accent-soft);}
+  .flow-tab.dragging-tab{position:relative;z-index:5;box-shadow:var(--lift);transition:none;cursor:grabbing;}
+  .flow-tab.drop-target{outline:2px solid var(--accent);outline-offset:1px;}
+  .flow-tools{display:flex;gap:8px;align-items:center;padding:4px 14px 8px;}
+  .flow-tools.confirming{background:var(--danger-soft);padding:10px 14px;margin:4px 0;}
+  .type-label{font-size:13px;color:var(--text-2);flex-shrink:0;min-width:3.2em;}
+  .spacer{flex:1;}
+  .sortbar{display:flex;align-items:center;justify-content:flex-end;gap:10px;margin:0 0 12px;}
+  .sortbar .txt{flex:0 1 auto;padding:7px 10px;}
+  .radios{display:flex;flex-wrap:wrap;gap:4px 16px;flex:1;min-width:0;}
+  .radio{display:inline-flex;align-items:center;gap:7px;font-size:14px;min-height:34px;cursor:pointer;}
+  .radio input{width:20px;height:20px;margin:0;accent-color:var(--accent);flex-shrink:0;cursor:pointer;}
+
+  /* 手順 */
+  .track-list{list-style:none;margin:0;padding:0;}
+  .track-item{display:flex;align-items:center;gap:12px;padding:13px 14px;border-top:1px solid var(--line);-webkit-tap-highlight-color:transparent;background:var(--surface);}
+  .track-item.confirming{background:var(--danger-soft);}
+  .num{font-size:13px;color:var(--text-3);min-width:28px;flex-shrink:0;font-variant-numeric:tabular-nums;}
+  .jack{width:24px;height:24px;border-radius:8px;border:2px solid var(--line-strong);flex-shrink:0;position:relative;transition:background .15s ease,border-color .15s ease;}
+  .jack::after{content:'';position:absolute;left:7px;top:2px;width:6px;height:11px;border:solid var(--on-accent);border-width:0 2.5px 2.5px 0;transform:rotate(45deg) scale(0);transition:transform .15s ease;}
+  .track-item.done .jack{background:var(--accent);border-color:var(--accent);}
+  .track-item.done .jack::after{transform:rotate(45deg) scale(1);}
+  .label{flex:1;font-size:16px;line-height:1.45;transition:color .15s ease;}
+  .track-item.done .label{color:var(--text-3);text-decoration:line-through;text-decoration-color:var(--line-strong);}
+  .empty-note{padding:18px 16px;font-size:14px;color:var(--text-3);text-align:center;border-top:1px solid var(--line);list-style:none;}
+  .track-item.dragging{position:relative;z-index:5;box-shadow:var(--lift);transition:none;user-select:none;cursor:grabbing;border-radius:10px;}
+  .track-item.shifting,.strip.shifting{transition:transform .15s ease;}
+  .strip.dragging{position:relative;z-index:5;box-shadow:var(--lift);transition:none;user-select:none;cursor:grabbing;}
+  @media (prefers-reduced-motion: reduce){.track-item.shifting,.strip.shifting,.jack,.jack::after{transition:none;}}
+  .handle{background:none;border:none;color:var(--text-3);cursor:grab;touch-action:none;padding:8px 6px;margin:-8px -2px -8px -6px;display:flex;align-items:center;flex-shrink:0;border-radius:6px;}
+  .handle:hover{color:var(--text);}
+  .strip-head .handle{margin:0 0 0 -4px;padding:10px 8px;}
+
+  /* 入力・ボタン */
+  .txt{flex:1;min-width:0;background:var(--surface-2);border:1px solid transparent;border-radius:10px;padding:9px 12px;color:var(--text);}
+  .txt::placeholder{color:var(--text-3);}
+  .txt:focus{outline:none;border-color:var(--accent);background:var(--surface);}
+  .sel{flex:1;min-width:0;}
+  .no-in{flex:0 0 48px;width:48px;text-align:center;padding:9px 4px;font-variant-numeric:tabular-nums;}
+  .small-btn{background:transparent;border:1px solid var(--line-strong);color:var(--text-2);font-size:14px;padding:8px 12px;border-radius:10px;flex-shrink:0;}
+  .small-btn:hover:not(:disabled){color:var(--text);border-color:var(--text-3);}
+  .small-btn:disabled{opacity:.35;cursor:default;}
+  .small-btn.danger{color:var(--danger);border-color:transparent;}
+  .small-btn.danger:hover{background:var(--danger-soft);color:var(--danger);}
+  .arrow{padding:6px 10px;font-size:16px;line-height:1;}
+  .add-btn{background:var(--accent);border:1px solid var(--accent);color:var(--on-accent);font-size:15px;font-weight:650;padding:10px 16px;border-radius:12px;flex-shrink:0;}
+  .add-btn:hover{filter:brightness(1.06);}
+  .add-row{display:flex;align-items:center;gap:10px;padding:12px 14px;border-top:1px solid var(--line);}
+  .confirm-text{flex:1;font-size:14px;color:var(--text);}
+  .confirm-actions{display:flex;gap:8px;flex-shrink:0;}
+  .confirm-btn{font-size:14px;padding:7px 13px;border-radius:999px;border:1px solid var(--line-strong);background:transparent;color:var(--text-2);}
+  .confirm-btn.yes{background:var(--danger);border-color:var(--danger);color:#fff;font-weight:600;}
+  .confirm-btn.add{background:var(--accent);border-color:var(--accent);color:var(--on-accent);font-weight:600;}
+  .confirm-btn.no:hover{color:var(--text);}
+
+  /* ワーク追加・下部 */
+  .add-work{display:flex;flex-direction:column;align-items:stretch;gap:10px;border:1.5px dashed var(--line-strong);border-radius:16px;padding:14px;margin:6px 0 20px;}
+  .aw-row{display:flex;gap:10px;align-items:center;}
+  .aw-row[hidden]{display:none;}
+  .reset-row{display:flex;justify-content:center;margin-bottom:28px;}
+  .reset-btn{background:none;border:none;color:var(--text-2);font-size:14px;padding:10px 14px;border-radius:10px;text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--line-strong);}
+  .reset-btn:hover{color:var(--danger);}
+  .panel{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:14px;box-shadow:var(--shadow);}
+  .panel h2{font-size:15px;font-weight:700;margin:0 0 4px;}
+  .panel p{font-size:13px;color:var(--text-2);margin:0 0 12px;line-height:1.65;}
+  .btn-row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;}
+  .panel textarea{width:100%;min-height:90px;resize:vertical;line-height:1.5;}
+  .msg{font-size:13px;color:var(--ok);margin:8px 0 0;line-height:1.6;min-height:1em;}
+  .msg.err{color:var(--danger);}
+  .import-confirm{margin-top:10px;padding:12px;border-radius:12px;background:var(--accent-soft);}
+  .import-confirm p{color:var(--text);margin:0 0 10px;}
+  .import-confirm[hidden]{display:none;}
+  .fallback{margin-top:14px;border-top:1px solid var(--line);padding-top:12px;}
+  .fallback summary{font-size:13px;color:var(--text-2);margin-bottom:8px;}
+  .fallback p{margin:0 0 10px;}
+  .seg{display:flex;background:var(--surface-2);border-radius:12px;padding:3px;gap:2px;}
+  .seg button{flex:1;border:none;background:transparent;color:var(--text-2);font-size:14px;padding:9px 6px;border-radius:9px;}
+  .seg button[aria-checked="true"]{background:var(--surface);color:var(--text);font-weight:650;box-shadow:0 1px 3px rgba(0,0,0,.14);}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <svg class="logo" viewBox="0 0 40 40" role="img" aria-label="プレイヤーズワークフロー">
+      <rect width="40" height="40" rx="11" fill="var(--accent)"/>
+      <path d="M11 14.5l2.4 2.4 4-4.6" fill="none" stroke="var(--on-accent)" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M22 14.5h8" stroke="var(--on-accent)" stroke-width="2.3" stroke-linecap="round" opacity=".85"/>
+      <path d="M11 25.5l2.4 2.4 4-4.6" fill="none" stroke="var(--on-accent)" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M22 25.5h8" stroke="var(--on-accent)" stroke-width="2.3" stroke-linecap="round" opacity=".55"/>
+    </svg>
+    <div class="head-text">
+      <h1>プレイヤーズワークフロー</h1>
+      <div class="sub">スタジオのルーティンと曲づくりの備忘録</div>
+    </div>
+  </header>
+
+  <div class="sortbar">
+    <label class="type-label" for="sortSel">並び順</label>
+    <select class="txt" id="sortSel" aria-label="ワークの並び順"></select>
+  </div>
+
+  <div id="works"></div>
+
+  <div class="add-work" id="addWork">
+    <div class="aw-row">
+      <input type="text" class="txt" id="newWorkName" placeholder="ワーク名" maxlength="20">
+    </div>
+    <div class="aw-row">
+      <span class="type-label">番号</span>
+      <div class="radios" role="radiogroup" aria-label="番号の付け方">
+        <label class="radio"><input type="radio" name="newWorkNum" value="pattern" checked><span>P1..</span></label>
+        <label class="radio"><input type="radio" name="newWorkNum" value="order"><span>連番</span></label>
+        <label class="radio"><input type="radio" name="newWorkNum" value="none"><span>なし</span></label>
+      </div>
+    </div>
+    <div class="aw-row" id="newWorkSrcRow" hidden>
+      <span class="type-label">コピー元</span>
+      <select class="txt sel" id="newWorkSrc" aria-label="コピー元のフロー"></select>
+    </div>
+    <button class="add-btn" id="addWorkBtn">+ ワークを追加</button>
+  </div>
+
+  <div class="reset-row">
+    <button class="reset-btn" id="resetBtn">今日のチェックをリセット</button>
+  </div>
+
+  <section class="panel">
+    <h2>表示</h2>
+    <div class="seg" role="radiogroup" aria-label="表示モード" id="themeSeg">
+      <button role="radio" data-mode="auto" aria-checked="true">端末に合わせる</button>
+      <button role="radio" data-mode="light" aria-checked="false">ライト</button>
+      <button role="radio" data-mode="dark" aria-checked="false">ダーク</button>
+    </div>
+    <p style="margin:12px 0 0;">ワークの並び順は、一覧の上で選べます。「更新」は、名前・サブカテゴリ・手順の編集で変わります（チェックを付けただけでは変わりません）。「手動」を選ぶと、閉じたワークをドラッグで並び替えられます。</p>
+  </section>
+
+  <section class="panel">
+    <h2>保存と読み込み</h2>
+    <p>「保存」でバックアップを作ります。スマホではコピーされるので、メモなどに貼り付けて保管してください。戻すときは「貼り付けから読み込み」を押します。</p>
+    <div class="btn-row">
+      <button class="add-btn" id="saveBtn">保存</button>
+      <button class="small-btn" id="pasteLoadBtn">貼り付けから読み込み</button>
+      <button class="small-btn" id="loadBtn">ファイルから読み込み</button>
+      <input type="file" id="fileInput" accept=".json,.txt,application/json,text/plain" hidden>
+    </div>
+    <div class="import-confirm" id="importConfirm" hidden>
+      <p id="importInfo"></p>
+      <div class="confirm-actions">
+        <button class="confirm-btn yes" id="importReplace">置き換える</button>
+        <button class="confirm-btn add" id="importAdd">追加する</button>
+        <button class="confirm-btn no" id="importCancel">キャンセル</button>
+      </div>
+    </div>
+    <div class="msg" id="backupMsg" role="status"></div>
+    <details class="fallback">
+      <summary>うまくいかないとき</summary>
+      <p>自動でコピー・貼り付けできないときは、ここのテキストを手動でコピー、または貼り付けて「この内容で読み込む」を押します。</p>
+      <textarea class="txt" id="backupText" placeholder="ここにバックアップのテキストが表示されます" spellcheck="false"></textarea>
+      <div class="btn-row" style="margin:8px 0 0;">
+        <button class="small-btn" id="copyBtn">テキストをコピー</button>
+        <button class="small-btn" id="pasteImportBtn">この内容で読み込む</button>
+      </div>
+    </details>
+  </section>
+</div>
+
+<script>
+  const KEY = "players-workflow-v4";
+  const KEY_V3 = "players-workflow-v3";
+  const KEY_V2 = "studio-routine-items-v2";
+
+  const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  const makeStep = (label, done, no) => ({ id: "s" + uid(), label, done: !!done, no });
+  const nextNo = flow => Math.max(0, ...flow.steps.map(s => Number.isFinite(s.no) ? s.no : 0)) + 1;
+  function ensureNos(flow){
+    let max = Math.max(0, ...flow.steps.map(s => Number.isFinite(s.no) ? s.no : 0));
+    flow.steps.forEach(s => { if(!Number.isFinite(s.no)) s.no = ++max; });
+  }
+  // 番号の付け方: pattern=パターン番号(P1…・順番と無関係) / order=順番(01…) / none=番号なし
+  const NUM_MODES = ["pattern", "order", "none"];
+  const NUM_LABEL = { pattern: "P1..", order: "連番（01…）", none: "なし" };
+  const modeFrom = t => t === "flow" ? "order" : (NUM_MODES.includes(t) ? t : "pattern");
+  const makeFlow = (name, labels, numbering) => ({ id: "f" + uid(), name, numbering: NUM_MODES.includes(numbering) ? numbering : undefined, steps: (labels || []).map(l => makeStep(l)) });
+  const makeWork = (name, icon, flows, type) => {
+    const mode = modeFrom(type);
+    const fl = flows && flows.length ? flows : [makeFlow("基本型", [])];
+    fl.forEach(f => { if(!NUM_MODES.includes(f.numbering)) f.numbering = mode; ensureNos(f); });
+    const now = Date.now();
+    return { id: "w" + uid(), name, icon: icon || "🎵", collapsed: false, createdAt: now, updatedAt: now, activeFlow: fl[0].id, flows: fl };
+  };
+
+  const SEED_ID = "kininaru-song";
+  const makeSeedWork = () => makeWork("気になる曲", "🎧", [makeFlow("基本型", [
+    "wikiで背景確認",
+    "セットリストに読み込むためのgrokでマークダウン作成",
+    "歌詞の理解、翻訳",
+    "iTunesで購入",
+    "コード進行をAIで分析（Moises）"
+  ])], "flow");
+  function applySeeds(st){
+    if(!st.seeds.includes("kihon-gata")){
+      st.seeds.push("kihon-gata");
+      st.works.forEach(w => w.flows.forEach(f => { if(f.name === "基本") f.name = "基本型"; }));
+    }
+    if(!st.seeds.includes(SEED_ID)){
+      st.seeds.push(SEED_ID);
+      if(!st.works.some(w => w.name === "気になる曲")) st.works.push(makeSeedWork());
+    }
+    return st;
+  }
+
+  function defaultState(){
+    return { seeds: [SEED_ID], works: [
+      makeWork("ドラム", "🥁", [makeFlow("基本型", ["iRealProでパターン練習", "GarageBandでメトロノーム練習", "ガレバンで録音"])], "practice"),
+      makeWork("ギター", "🎸", [makeFlow("基本型", ["アンプ研究", "iRealProでパターン練習", "ガレバンでリズム練習", "ガレバンで録音"])], "practice"),
+      makeWork("楽曲制作", "🎼", [makeFlow("基本型", ["コード進行を作る", "メロディを作る", "歌詞を書く", "デモを録音する", "ミックスする"])], "flow"),
+      makeSeedWork()
+    ]};
+  }
+
+  // 外部データ・旧データを検証して正規化する(IDは振り直す)
+  function cleanState(raw){
+    const src = raw && (raw.data || raw);
+    const arr = src && src.works;
+    if(!Array.isArray(arr)) return null;
+    const base = Date.now();   // 日時がない古いデータは、今の並びを保つように1秒ずつずらす
+    const works = arr.map((w, wi0) => {
+      if(!w || typeof w.name !== "string" || !Array.isArray(w.flows)) return null;
+      const legacy = (w.type === "flow" || w.type === "practice") ? w.type
+                   : (w.flows.length > 1 || w.name === "楽曲制作") ? "flow" : "practice";
+      const flows = w.flows.filter(f => f && Array.isArray(f.steps)).map(f => ({
+        id: "f" + uid(),
+        name: String(f.name || "サブカテゴリ").slice(0, 40),
+        numbering: NUM_MODES.includes(f.numbering) ? f.numbering : modeFrom(legacy),
+        steps: f.steps.filter(x => x && typeof x.label === "string").map(x => ({
+          id: "s" + uid(), label: x.label.slice(0, 40), done: !!x.done,
+          no: Number.isFinite(x.no) ? x.no : undefined
+        }))
+      }));
+      if(!flows.length) flows.push(makeFlow("基本型", []));
+      flows.forEach(ensureNos);
+      return { id: "w" + uid(), name: w.name.slice(0, 20),
+               icon: (typeof w.icon === "string" && w.icon) ? w.icon.slice(0, 4) : "🎵",
+               collapsed: !!w.collapsed, activeFlow: flows[0].id, flows,
+               createdAt: Number.isFinite(w.createdAt) ? w.createdAt : base - wi0 * 1000,
+               updatedAt: Number.isFinite(w.updatedAt) ? w.updatedAt : (Number.isFinite(w.createdAt) ? w.createdAt : base - wi0 * 1000) };
+    }).filter(Boolean);
+    const seeds = Array.isArray(src.seeds) ? src.seeds.filter(x => typeof x === "string") : [];
+    return { works, seeds };
+  }
+
+  function loadState(){
+    try{
+      const raw = localStorage.getItem(KEY);
+      if(raw){
+        const c = cleanState(JSON.parse(raw));
+        if(c) return applySeeds(c);
+      }
+      const v3 = localStorage.getItem(KEY_V3);
+      if(v3){
+        const o = JSON.parse(v3);
+        if(o && Array.isArray(o.tracks) && o.tracks.length){
+          const c = cleanState({ works: o.tracks.map(t => ({ name: t.name, icon: t.icon, flows: [{ name: "基本型", steps: t.items || [] }] })) });
+          if(c && c.works.length) return applySeeds(c);
+        }
+      }
+      const v2 = localStorage.getItem(KEY_V2);
+      if(v2){
+        const o = JSON.parse(v2);
+        const meta = { drums: ["ドラム","🥁"], guitar: ["ギター","🎸"] };
+        const c = cleanState({ works: Object.keys(meta).filter(k => Array.isArray(o[k])).map(k => ({
+          name: meta[k][0], icon: meta[k][1], flows: [{ name: "基本型", steps: o[k] }] })) });
+        if(c && c.works.length) return applySeeds(c);
+      }
+    }catch(e){}
+    return defaultState();
+  }
+  const workSig = w => JSON.stringify([w.name, w.flows.map(f => [f.name, f.numbering, f.steps.map(x => [x.label, x.no])])]);
+  const sigs = new Map();
+  function save(){
+    state.works.forEach(w => {
+      const g = workSig(w), prev = sigs.get(w.id);
+      if(prev !== undefined && prev !== g) w.updatedAt = Date.now();
+      sigs.set(w.id, g);
+    });
+    try{ localStorage.setItem(KEY, JSON.stringify(state)); }catch(e){}
+  }
+
+  let state = loadState();
+  state.works.forEach(w => sigs.set(w.id, workSig(w)));
+
+  // ---------- ワークの並び順 ----------
+  const SORT_KEY = "players-workflow-sort";
+  const SORTS = { updated: "更新が新しい順", updatedAsc: "更新が古い順", created: "作成が新しい順", createdAsc: "作成が古い順", name: "名前順", manual: "手動（ドラッグ）" };
+  function loadSort(){ try{ const m = localStorage.getItem(SORT_KEY); if(m && SORTS[m]) return m; }catch(e){} return "updated"; }
+  let sortMode = loadSort();
+  let frozenOrder = null;   // 編集中は並びを固定(編集した途端にカードが動かないように)
+  function displayWorks(){
+    const list = state.works.slice();
+    if(sortMode === "manual") return list;
+    if(frozenOrder){
+      const idx = new Map(frozenOrder.map((id, i) => [id, i]));
+      return list.sort((a, b) => (idx.has(a.id) ? idx.get(a.id) : -1) - (idx.has(b.id) ? idx.get(b.id) : -1));
+    }
+    if(sortMode === "name") return list.sort((a, b) => a.name.localeCompare(b.name, "ja"));
+    if(sortMode === "created") return list.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+    if(sortMode === "createdAsc") return list.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+    if(sortMode === "updatedAsc") return list.sort((a, b) => (a.updatedAt || 0) - (b.updatedAt || 0));
+    return list.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+  }
+  let flowEditFor = null; // サブカテゴリ設定を展開中のフローID
+  let editingId = null;   // 編集中のワークID(1つだけ)
+  let focusHandle = null;
+  function radioGroup(name, opts, value, onChange){
+    const g = document.createElement("div");
+    g.className = "radios"; g.setAttribute("role", "radiogroup");
+    opts.forEach(([v, t]) => {
+      const lab = document.createElement("label"); lab.className = "radio";
+      const inp = document.createElement("input");
+      inp.type = "radio"; inp.name = name; inp.value = v; inp.checked = (v === value);
+      inp.addEventListener("change", () => { if(inp.checked) onChange(v); });
+      const sp = document.createElement("span"); sp.textContent = t;
+      lab.append(inp, sp); g.appendChild(lab);
+    });
+    return g;
+  }
+  // 変換を確定するEnterは「登録」として扱わない(iOSのSafariでは確定直後にEnterが届くため時刻でも判定)
+  let lastCompEnd = 0;
+  document.addEventListener("compositionend", () => { lastCompEnd = performance.now(); }, true);
+  const isRealEnter = e => e.key === "Enter" && !e.isComposing && e.keyCode !== 229 && (performance.now() - lastCompEnd) > 80;
+  let quickAddFor = null;  // 追加直後のワーク: 鉛筆を押さなくても「+ サブカテゴリ」だけ出す
+  let newFlowFor = null;  // 「+ フロー」の作成パネルを開いているワークID
+
+  const flowSources = () => state.works.flatMap(w => w.flows.map(f => ({ w, f })));
+  const srcValue = (w, f) => w.id + "|" + f.id;
+  const findSrc = v => flowSources().find(x => srcValue(x.w, x.f) === v);
+  const copyFlow = (f, name, numbering) => ({ id: "f" + uid(), name, numbering: NUM_MODES.includes(numbering) ? numbering : f.numbering, steps: f.steps.map(x => makeStep(x.label, false, x.no)) });
+  function fillSrcSelect(sel, keep){
+    sel.innerHTML = "";
+    const o0 = el("option", "", "新規"); o0.value = ""; sel.appendChild(o0);
+    flowSources().forEach(({ w, f }) => {
+      const o = el("option", "", `${w.name} / ${f.name}`); o.value = srcValue(w, f); sel.appendChild(o);
+    });
+    sel.value = keep && findSrc(keep) ? keep : "";
+  }
+  let confirming = null; // {type:"work"|"flow"|"step", id}
+
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if(cls) e.className = cls; if(text !== undefined) e.textContent = text; return e; };
+  const isConfirm = (type, id) => confirming && confirming.type === type && confirming.id === id;
+  const ask = (type, id) => { confirming = { type, id }; render(); };
+  const cancel = () => { confirming = null; render(); };
+
+  function confirmButtons(onYes){
+    const box = el("span", "confirm-actions");
+    const yes = el("button", "confirm-btn yes", "削除");
+    yes.addEventListener("click", () => { confirming = null; onYes(); save(); render(); });
+    const no = el("button", "confirm-btn no", "キャンセル");
+    no.addEventListener("click", cancel);
+    box.append(yes, no);
+    return box;
+  }
+
+  function nameInput(value, placeholder, onChange){
+    const input = el("input", "txt");
+    input.type = "text"; input.value = value; input.maxLength = 40; input.placeholder = placeholder;
+    input.addEventListener("change", () => {
+      const v = input.value.trim();
+      if(!v){ input.value = value; return; }
+      onChange(v); save(); render();
+    });
+    input.addEventListener("keydown", e => { if(isRealEnter(e)) input.blur(); });
+    return input;
+  }
+
+  function move(arr, i, d){
+    const j = i + d;
+    if(j < 0 || j >= arr.length) return;
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+    save(); render();
+  }
+
+  const ICON_PENCIL = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>';
+  const ICON_CHECK = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
+  const ICON_GRIP = '<svg viewBox="0 0 12 18" width="12" height="18" fill="currentColor" aria-hidden="true"><circle cx="3" cy="3" r="1.6"/><circle cx="9" cy="3" r="1.6"/><circle cx="3" cy="9" r="1.6"/><circle cx="9" cy="9" r="1.6"/><circle cx="3" cy="15" r="1.6"/><circle cx="9" cy="15" r="1.6"/></svg>';
+
+  // ドラッグで並び替え(タッチ・マウス両対応)。ドラッグ中はDOMを動かさず、transformで見せる
+  function startDrag(e, li, list, arr){
+    if(e.button !== undefined && e.button !== 0) return;
+    e.preventDefault();
+    const lis = [...li.parentElement.children].filter(c => c.dataset.id);
+    const idx0 = lis.indexOf(li);
+    if(idx0 < 0) return;
+    const scroll0 = window.scrollY;
+    const rects = lis.map(l => l.getBoundingClientRect());
+    const centers = rects.map(r => r.top + r.height / 2 + scroll0);
+    const h = rects[idx0].height + (parseFloat(getComputedStyle(li).marginBottom) || 0);
+    const startY = e.clientY + scroll0;
+    let clientY = e.clientY, newIdx = idx0, raf = 0;
+    li.classList.add("dragging");
+    lis.forEach(l => { if(l !== li) l.classList.add("shifting"); });
+
+    function update(){
+      const dy = clientY + window.scrollY - startY;
+      li.style.transform = `translateY(${dy}px)`;
+      const c = centers[idx0] + dy;
+      let n = 0;
+      lis.forEach((l, j) => { if(j !== idx0 && centers[j] < c) n++; });
+      newIdx = n;
+      lis.forEach((l, j) => {
+        if(j === idx0) return;
+        let shift = 0;
+        if(idx0 < newIdx && j > idx0 && j <= newIdx) shift = -h;
+        else if(idx0 > newIdx && j >= newIdx && j < idx0) shift = h;
+        l.style.transform = shift ? `translateY(${shift}px)` : "";
+      });
+    }
+    function loop(){
+      if(clientY < 80) window.scrollBy(0, -14);
+      else if(clientY > window.innerHeight - 80) window.scrollBy(0, 14);
+      update();
+      raf = requestAnimationFrame(loop);
+    }
+    const move = ev => { if(ev.pointerId === e.pointerId) clientY = ev.clientY; };
+    const end = ev => {
+      if(ev.pointerId !== e.pointerId) return;
+      cancelAnimationFrame(raf);
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", end);
+      window.removeEventListener("pointercancel", end);
+      if(ev.type !== "pointercancel" && newIdx !== idx0){
+        arr.splice(newIdx, 0, arr.splice(idx0, 1)[0]);
+        save();
+      }
+      render();
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", end);
+    window.addEventListener("pointercancel", end);
+    loop();
+  }
+
+  // サブカテゴリ(タブ)のドラッグ入れ替え: 掴んだタブを、置きたい位置のタブの上に持っていく
+  let tabDragged = false;
+  function startTabDrag(e, tab, bar, arr){
+    if(e.button !== undefined && e.button !== 0) return;
+    const tabs = [...bar.children].filter(c => c.dataset.id);
+    const idx0 = tabs.indexOf(tab);
+    if(idx0 < 0 || tabs.length < 2) return;
+    const centers = tabs.map(t => { const r = t.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+    const sx = e.clientX, sy = e.clientY;
+    let dragging = false, target = idx0;
+    const move = ev => {
+      if(ev.pointerId !== e.pointerId) return;
+      const dx = ev.clientX - sx, dy = ev.clientY - sy;
+      if(!dragging && Math.hypot(dx, dy) > 6){ dragging = true; tab.classList.add("dragging-tab"); }
+      if(!dragging) return;
+      tab.style.transform = `translate(${dx}px, ${dy}px)`;
+      const cx = centers[idx0].x + dx, cy = centers[idx0].y + dy;
+      let best = idx0, bd = Infinity;
+      centers.forEach((c, j) => { const d = Math.hypot(c.x - cx, c.y - cy); if(d < bd){ bd = d; best = j; } });
+      target = best;
+      tabs.forEach((t, k) => t.classList.toggle("drop-target", k === target && target !== idx0));
+    };
+    const end = ev => {
+      if(ev.pointerId !== e.pointerId) return;
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", end);
+      window.removeEventListener("pointercancel", end);
+      if(!dragging) return;          // 動かさなかった = ふつうのタップ(選択)
+      tabDragged = true; setTimeout(() => { tabDragged = false; }, 80);
+      if(ev.type !== "pointercancel" && target !== idx0){
+        arr.splice(target, 0, arr.splice(idx0, 1)[0]);
+        save();
+      }
+      render();
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", end);
+    window.addEventListener("pointercancel", end);
+  }
+
+  function renderWork(work, wi){
+    const strip = el("section", "strip" + (work.collapsed ? " collapsed" : ""));
+    strip.dataset.id = work.id;
+    const editing = editingId === work.id && !work.collapsed;
+    const flow = work.flows.find(f => f.id === work.activeFlow) || work.flows[0];
+    if(flow){ work.activeFlow = flow.id; ensureNos(flow); }
+    const mode = flow && NUM_MODES.includes(flow.numbering) ? flow.numbering : "pattern";
+
+    const toggleCollapse = () => {
+      work.collapsed = !work.collapsed;
+      if(work.collapsed && editingId === work.id){ editingId = null; frozenOrder = null; }
+      confirming = null; newFlowFor = null; save(); render();
+    };
+
+    // --- head ---
+    const head = el("div", "strip-head");
+    if(isConfirm("work", work.id)){
+      head.classList.add("confirming");
+      head.append(el("span", "confirm-text", `「${work.name}」を削除しますか？`),
+        confirmButtons(() => { state.works = state.works.filter(w => w.id !== work.id); if(editingId === work.id){ editingId = null; frozenOrder = null; } }));
+    }else{
+      let left;
+      if(editing){
+        left = el("div", "strip-name");
+        const cb = el("button", "chev-btn");
+        cb.appendChild(el("span", "chev", "▾"));
+        cb.setAttribute("aria-label", `${work.name}を閉じる`); cb.setAttribute("aria-expanded", "true");
+        cb.addEventListener("click", toggleCollapse);
+        left.append(cb, nameInput(work.name, "ワーク名", v => { work.name = v; }));
+      }else{
+        left = el("button", "strip-name toggle");
+        left.setAttribute("aria-expanded", String(!work.collapsed));
+        left.append(el("span", "chev", "▾"), el("span", "nm", work.name));
+        left.addEventListener("click", toggleCollapse);
+      }
+      const right = el("div", "strip-right");
+      if(!editing && flow){
+        const done = flow.steps.filter(s => s.done).length, total = flow.steps.length;
+        right.appendChild(el("span", "progress" + (total && done === total ? " full" : ""), `${done}/${total}`));
+      }
+      const pen = el("button", "icon-btn" + (editing ? " on" : ""));
+      pen.innerHTML = editing ? ICON_CHECK : ICON_PENCIL;
+      pen.setAttribute("aria-label", editing ? `${work.name}の編集を終了` : `${work.name}を編集`);
+      pen.addEventListener("click", () => {
+        if(editing){ editingId = null; frozenOrder = null; }
+        else{ frozenOrder = frozenOrder || displayWorks().map(x => x.id); editingId = work.id; work.collapsed = false; save(); }
+        confirming = null; newFlowFor = null; quickAddFor = null; flowEditFor = null; render();
+      });
+      right.appendChild(pen);
+      if(work.collapsed && sortMode === "manual"){
+        const handle = el("button", "handle");
+        handle.innerHTML = ICON_GRIP;
+        handle.dataset.handle = work.id;
+        handle.setAttribute("aria-label", `${work.name}を並び替え（ドラッグ、または上下キー）`);
+        handle.addEventListener("pointerdown", e => startDrag(e, strip, null, state.works));
+        handle.addEventListener("keydown", e => {
+          const d = e.key === "ArrowUp" ? -1 : e.key === "ArrowDown" ? 1 : 0;
+          if(!d) return;
+          e.preventDefault();
+          focusHandle = work.id;
+          move(state.works, wi, d);
+        });
+        head.append(handle, left, right);
+      }else{
+        head.append(left, right);
+      }
+    }
+    if(!editing && flow && flow.steps.length && !isConfirm("work", work.id)){
+      const dn = flow.steps.filter(x => x.done).length;
+      const pb = el("div", "pbar" + (dn === flow.steps.length ? " full" : ""));
+      const bi = el("i"); bi.style.width = Math.round(dn / flow.steps.length * 100) + "%";
+      pb.appendChild(bi); head.appendChild(pb);
+    }
+    strip.appendChild(head);
+    if(work.collapsed) return strip;
+
+    // --- ワーク削除(編集中のみ) ---
+    if(editing && !isConfirm("work", work.id)){
+      const tr = el("div", "flow-tools");
+      tr.appendChild(el("span", "type-label", "このワーク"));
+      tr.appendChild(el("span", "spacer"));
+      const del = el("button", "small-btn danger", "ワークを削除");
+      del.addEventListener("click", () => ask("work", work.id));
+      tr.appendChild(del);
+      strip.appendChild(tr);
+    }
+
+    // --- サブカテゴリのタブ ---
+    const bar = el("div", "flow-bar" + (editing ? " editing" : ""));
+    work.flows.forEach((f, fi) => {
+      const tab = el("button", "flow-tab" + (f.id === work.activeFlow ? " active" : ""), f.name);
+      tab.dataset.id = f.id;
+      tab.addEventListener("click", () => {
+        if(tabDragged) return;
+        work.activeFlow = f.id; confirming = null; save(); render();
+      });
+      if(editing){
+        tab.addEventListener("pointerdown", e => startTabDrag(e, tab, bar, work.flows));
+        tab.addEventListener("keydown", e => {   // Shift+←/→ でも入れ替え
+          if(!e.shiftKey || (e.key !== "ArrowLeft" && e.key !== "ArrowRight")) return;
+          e.preventDefault();
+          const j = fi + (e.key === "ArrowLeft" ? -1 : 1);
+          if(j < 0 || j >= work.flows.length) return;
+          [work.flows[fi], work.flows[j]] = [work.flows[j], work.flows[fi]];
+          save(); render();
+        });
+      }
+      bar.appendChild(tab);
+    });
+    {   // 「+ サブカテゴリ」は、鉛筆を押さなくても常に出す
+      const add = el("button", "flow-tab add", "+ サブカテゴリ");
+      add.addEventListener("click", () => { newFlowFor = newFlowFor === work.id ? null : work.id; render(); });
+      bar.appendChild(add);
+    }
+    strip.appendChild(bar);
+
+    if(newFlowFor === work.id){
+      const panel = el("div", "flow-tools");
+      panel.appendChild(el("span", "type-label", "元にする"));
+      const sel = el("select", "txt sel"); sel.setAttribute("aria-label", "元にするサブカテゴリ");
+      fillSrcSelect(sel, null);
+      const make = el("button", "add-btn", "作成");
+      make.addEventListener("click", () => {
+        const src = findSrc(sel.value);
+        const f = src ? copyFlow(src.f, `${src.f.name}のコピー`)
+                      : makeFlow(`サブカテゴリ${work.flows.length + 1}`, [], flow ? flow.numbering : "pattern");
+        if(!editing && sortMode !== "manual") frozenOrder = frozenOrder || displayWorks().map(x => x.id);   // 押した場所のカードが先頭へ飛ばないように
+        work.flows.push(f); work.activeFlow = f.id; newFlowFor = null; save(); render();
+      });
+      const cn = el("button", "small-btn", "キャンセル");
+      cn.addEventListener("click", () => { newFlowFor = null; render(); });
+      panel.append(sel, make, cn);
+      strip.appendChild(panel);
+    }
+
+    if(!flow){
+      strip.appendChild(el("ul", "track-list")).appendChild(el("li", "empty-note",
+        "サブカテゴリがありません。「+ サブカテゴリ」で追加してください。"));
+      return strip;
+    }
+
+    // --- サブカテゴリの設定(編集中のみ) ---
+    if(editing){
+      if(isConfirm("flow", flow.id)){
+        const box = el("div", "flow-tools confirming");
+        box.append(el("span", "confirm-text", `サブカテゴリ「${flow.name}」を削除しますか？`),
+          confirmButtons(() => { work.flows = work.flows.filter(f => f.id !== flow.id); work.activeFlow = work.flows[0] ? work.flows[0].id : null; }));
+        strip.appendChild(box);
+      }else{
+        const open = flowEditFor === flow.id;
+        const head = el("div", "flow-tools flow-head");
+        head.appendChild(el("span", "type-label", "サブカテゴリの設定"));
+        head.appendChild(el("span", "spacer"));
+        const fpen = el("button", "icon-btn" + (open ? " on" : ""));
+        fpen.innerHTML = open ? ICON_CHECK : ICON_PENCIL;
+        fpen.setAttribute("aria-label", open ? "サブカテゴリの設定を閉じる" : `${flow.name}の設定を開く`);
+        fpen.addEventListener("click", () => { flowEditFor = open ? null : flow.id; render(); });
+        head.appendChild(fpen);
+        strip.appendChild(head);
+      if(open){
+        const tools = el("div", "flow-tools");
+        const nm = nameInput(flow.name, "サブカテゴリ名", v => { flow.name = v; });
+        const copy = el("button", "small-btn", "コピー");
+        copy.addEventListener("click", () => {
+          const c = copyFlow(flow, `${flow.name}のコピー`);
+          const idx = work.flows.indexOf(flow);
+          work.flows.splice(idx + 1, 0, c); work.activeFlow = c.id; save(); render();
+        });
+        const del = el("button", "small-btn danger", "削除");
+        del.addEventListener("click", () => ask("flow", flow.id));
+        tools.append(nm, copy, del);
+        strip.appendChild(tools);
+
+        const nrow = el("div", "flow-tools");
+        nrow.appendChild(el("span", "type-label", "番号"));
+        nrow.appendChild(radioGroup(`num-${flow.id}`, NUM_MODES.map(m => [m, NUM_LABEL[m]]), mode,
+          v => { flow.numbering = v; ensureNos(flow); save(); render(); }));
+        strip.appendChild(nrow);
+      }
+      }
+    }
+
+    // --- 手順 ---
+    const list = el("ul", "track-list");
+    if(flow.steps.length === 0){
+      list.appendChild(el("li", "empty-note", editing ? "手順がありません。下から追加してください。" : "手順がありません。鉛筆アイコンで追加できます。"));
+    }
+    flow.steps.forEach((step, i) => {
+      const li = el("li");
+      li.dataset.id = step.id;
+      const num = mode === "none" ? null
+                : el("span", "num", mode === "pattern" ? "P" + step.no : String(i + 1).padStart(2, "0"));
+      const put = (...nodes) => li.append(...nodes.filter(Boolean));
+      if(isConfirm("step", step.id)){
+        li.className = "track-item confirming";
+        put(num, el("span", "confirm-text", `「${step.label}」を削除しますか？`),
+          confirmButtons(() => { flow.steps = flow.steps.filter(s => s.id !== step.id); }));
+      }else if(editing){
+        li.className = "track-item";
+        const handle = el("button", "handle");
+        handle.innerHTML = ICON_GRIP;
+        handle.dataset.handle = step.id;
+        handle.setAttribute("aria-label", `${step.label}を並び替え（ドラッグ、または上下キー）`);
+        handle.addEventListener("pointerdown", e => startDrag(e, li, list, flow.steps));
+        handle.addEventListener("keydown", e => {
+          const d = e.key === "ArrowUp" ? -1 : e.key === "ArrowDown" ? 1 : 0;
+          if(!d) return;
+          e.preventDefault();
+          const j = i + d;
+          if(j < 0 || j >= flow.steps.length) return;
+          [flow.steps[i], flow.steps[j]] = [flow.steps[j], flow.steps[i]];
+          focusHandle = step.id; save(); render();
+        });
+        const input = nameInput(step.label, "手順", v => { step.label = v; });
+        const del = el("button", "small-btn danger arrow", "×"); del.setAttribute("aria-label", `${step.label}を削除`);
+        del.addEventListener("click", () => ask("step", step.id));
+        let numNode = num;
+        if(mode === "pattern"){
+          const noIn = el("input", "txt no-in");
+          noIn.type = "text"; noIn.inputMode = "numeric"; noIn.value = step.no; noIn.maxLength = 3;
+          noIn.setAttribute("aria-label", "パターン数字");
+          noIn.addEventListener("change", () => {
+            const n = parseInt(noIn.value, 10);
+            if(Number.isFinite(n) && n >= 0) step.no = n;
+            save(); render();
+          });
+          noIn.addEventListener("keydown", e => { if(isRealEnter(e)) noIn.blur(); });
+          numNode = noIn;
+        }
+        put(handle, numNode, input, del);
+      }else{
+        li.className = "track-item" + (step.done ? " done" : "");
+        const jack = el("span", "jack"); jack.tabIndex = 0;
+        jack.setAttribute("role", "checkbox"); jack.setAttribute("aria-checked", step.done ? "true" : "false"); jack.setAttribute("aria-label", step.label);
+        const label = el("span", "label", step.label); label.tabIndex = 0;
+        const toggle = () => { step.done = !step.done; save(); render(); };
+        [jack, label].forEach(n => {
+          n.addEventListener("click", toggle);
+          n.addEventListener("keydown", e => { if(e.key === "Enter" || e.key === " "){ e.preventDefault(); toggle(); } });
+        });
+        put(num, jack, label);
+      }
+      list.appendChild(li);
+    });
+    strip.appendChild(list);
+
+    // --- 手順の追加(編集中のみ) ---
+    if(editing){
+      const row = el("div", "add-row");
+      const input = el("input", "txt"); input.type = "text"; input.placeholder = "手順を追加"; input.maxLength = 40;
+      const btn = el("button", "add-btn", "+ 追加");
+      const add = () => { const v = input.value.trim(); if(!v) return; flow.steps.push(makeStep(v, false, nextNo(flow))); save(); render(); };
+      btn.addEventListener("click", add);
+      input.addEventListener("keydown", e => { if(isRealEnter(e)){ e.preventDefault(); add(); } });
+      row.append(input, btn);
+      strip.appendChild(row);
+    }
+    return strip;
+  }
+
+  function refreshSrc(){
+    const sel = document.getElementById("newWorkSrc");
+    fillSrcSelect(sel, sel.value);
+    document.getElementById("newWorkSrcRow").hidden = !flowSources().length;
+  }
+
+  function render(){
+    const root = document.getElementById("works");
+    root.innerHTML = "";
+    if(state.works.length === 0){
+      root.appendChild(el("div", "empty-note", "ワークがありません。下から追加してください。"));
+    }
+    displayWorks().forEach((w, i) => root.appendChild(renderWork(w, i)));
+    if(focusHandle){
+      const h = root.querySelector(`[data-handle="${focusHandle}"]`);
+      if(h) h.focus();
+      focusHandle = null;
+    }
+    refreshSrc();
+  }
+  const wIn = document.getElementById("newWorkName");
+  function addWork(){
+    const v = wIn.value.trim(); if(!v) return;
+    const mode = (document.querySelector('input[name="newWorkNum"]:checked') || {}).value || "pattern";
+    const src = findSrc(document.getElementById("newWorkSrc").value);
+    const flows = src ? [copyFlow(src.f, src.f.name, mode)] : null;
+    const nw = makeWork(v, "🎵", flows, mode);
+    state.works.push(nw); wIn.value = ""; save();
+    frozenOrder = null; editingId = null;
+    quickAddFor = nw.id; confirming = null; newFlowFor = null;
+    render();
+    const card = document.querySelector(`.strip[data-id="${nw.id}"]`);
+    if(card) card.scrollIntoView({ block: "start", behavior: "smooth" });
+  }
+  document.getElementById("addWorkBtn").addEventListener("click", addWork);
+  wIn.addEventListener("keydown", e => { if(isRealEnter(e)){ e.preventDefault(); addWork(); } });
+
+  document.getElementById("resetBtn").addEventListener("click", () => {
+    state.works.forEach(w => w.flows.forEach(f => f.steps.forEach(s => s.done = false)));
+    save(); render();
+  });
+
+
+  // ---------- バックアップ / 取り込み ----------
+  const bText = document.getElementById("backupText");
+  const bMsg = document.getElementById("backupMsg");
+  const iBox = document.getElementById("importConfirm");
+  let pending = null;
+  const say = (t, err) => { bMsg.textContent = t; bMsg.classList.toggle("err", !!err); };
+  const stamp = () => { const d = new Date(); return `${d.getFullYear()}${String(d.getMonth()+1).padStart(2,"0")}${String(d.getDate()).padStart(2,"0")}`; };
+  const buildBackup = () => JSON.stringify({ app: "players-workflow", version: 4, exportedAt: new Date().toISOString(), data: state }, null, 2);
+
+  const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const fb = document.querySelector(".fallback");
+
+  async function copyText(text){
+    try{ await navigator.clipboard.writeText(text); return true; }catch(e){}
+    try{
+      const t = document.createElement("textarea");
+      t.value = text; t.style.position = "fixed"; t.style.opacity = "0";
+      document.body.appendChild(t); t.focus(); t.select();
+      const ok = document.execCommand("copy");
+      t.remove();
+      return ok;
+    }catch(e){ return false; }
+  }
+
+  document.getElementById("saveBtn").addEventListener("click", async () => {
+    const json = buildBackup();
+    bText.value = json;
+    const name = `players-workflow-${stamp()}.json`;
+    // 1) 共有メニュー(ブラウザで開いているとき: 「ファイルに保存」が選べる)
+    try{
+      const file = new File([json], name, { type: "application/json" });
+      if(navigator.canShare && navigator.canShare({ files: [file] })){
+        await navigator.share({ files: [file], title: "プレイヤーズワークフロー" });
+        say("保存の操作が終わりました。");
+        return;
+      }
+    }catch(e){
+      if(e && e.name === "AbortError"){ say("保存をやめました。"); return; }
+    }
+    // 2) スマホ: ファイルが画面に開いてしまうので、ダウンロードせずコピーする
+    if(isIOS){
+      if(await copyText(json)){
+        say("バックアップをコピーしました。メモなどに貼り付けて保管してください。");
+      }else{
+        say("自動でコピーできませんでした。下のテキストを手動でコピーしてください。", true);
+      }
+      fb.open = true;
+      return;
+    }
+    // 3) PC: ダウンロード
+    try{
+      const url = URL.createObjectURL(new Blob([json], { type: "application/json" }));
+      const a = document.createElement("a");
+      a.href = url; a.download = name;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      say(`${name} をダウンロードしました。`);
+    }catch(e){
+      say("ファイルを保存できませんでした。下のテキストをコピーしてください。", true);
+      fb.open = true;
+    }
+  });
+
+  document.getElementById("pasteLoadBtn").addEventListener("click", async () => {
+    try{
+      const t = await navigator.clipboard.readText();
+      bText.value = t;
+      prepareImport(t);
+    }catch(e){
+      fb.open = true; bText.focus();
+      say("自動で貼り付けできませんでした。下の欄に貼り付けて「この内容で読み込む」を押してください。", true);
+    }
+  });
+
+  document.getElementById("copyBtn").addEventListener("click", async () => {
+    if(!bText.value.trim()) bText.value = buildBackup();
+    try{
+      await navigator.clipboard.writeText(bText.value);
+      say("バックアップのテキストをコピーしました。");
+    }catch(e){
+      bText.focus(); bText.select();
+      say("自動コピーできませんでした。選択されたテキストを手動でコピーしてください。", true);
+    }
+  });
+
+  document.getElementById("loadBtn").addEventListener("click", () => document.getElementById("fileInput").click());
+  document.getElementById("fileInput").addEventListener("change", (e) => {
+    const f = e.target.files && e.target.files[0];
+    if(!f) return;
+    const r = new FileReader();
+    r.onload = () => { bText.value = String(r.result); prepareImport(bText.value); };
+    r.onerror = () => say("ファイルを読み込めませんでした。", true);
+    r.readAsText(f);
+    e.target.value = "";
+  });
+  document.getElementById("pasteImportBtn").addEventListener("click", () => prepareImport(bText.value));
+
+  function prepareImport(text){
+    iBox.hidden = true; pending = null;
+    if(!text.trim()){ say("読み込むデータがありません。", true); return; }
+    let clean = null;
+    try{ clean = cleanState(JSON.parse(text)); }catch(e){}
+    if(!clean || clean.works.length === 0){
+      say("このデータは読み込めません。プレイヤーズワークフローで保存したファイルか確認してください。", true);
+      return;
+    }
+    if(!clean.seeds.includes(SEED_ID)) clean.seeds.push(SEED_ID); // 取り込みでサンプルを自動追加しない
+    pending = clean;
+    const flows = clean.works.reduce((n, w) => n + w.flows.length, 0);
+    const steps = clean.works.reduce((n, w) => n + w.flows.reduce((m, f) => m + f.steps.length, 0), 0);
+    document.getElementById("importInfo").textContent =
+      `ワーク${clean.works.length}件・サブカテゴリ${flows}件・手順${steps}件を読み込みます。「置き換える」は今のデータがすべて消えます。必要なら先に「保存」してください。`;
+    iBox.hidden = false; say("");
+  }
+
+  document.getElementById("importReplace").addEventListener("click", () => {
+    if(!pending) return;
+    state = pending; pending = null; confirming = null;
+    iBox.hidden = true; save(); render(); say("読み込みました（置き換え）。");
+  });
+  document.getElementById("importAdd").addEventListener("click", () => {
+    if(!pending) return;
+    state.works.push(...pending.works); pending = null;
+    iBox.hidden = true; save(); render(); say("読み込みました（今のデータに追加）。");
+  });
+  document.getElementById("importCancel").addEventListener("click", () => { pending = null; iBox.hidden = true; say(""); });
+
+
+  // ---------- 表示モード(端末に合わせる / ライト / ダーク) ----------
+  const THEME_KEY = "players-workflow-theme";
+  function applyTheme(mode){
+    if(mode === "light" || mode === "dark") document.documentElement.setAttribute("data-theme", mode);
+    else document.documentElement.removeAttribute("data-theme");
+    document.querySelectorAll("#themeSeg button").forEach(b => b.setAttribute("aria-checked", String(b.dataset.mode === mode)));
+    const bg = getComputedStyle(document.documentElement).getPropertyValue("--bg").trim();
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if(meta && bg) meta.setAttribute("content", bg);
+  }
+  function loadTheme(){ try{ const m = localStorage.getItem(THEME_KEY); if(m === "light" || m === "dark" || m === "auto") return m; }catch(e){} return "auto"; }
+  let themeMode = loadTheme();
+  document.querySelectorAll("#themeSeg button").forEach(b => b.addEventListener("click", () => {
+    themeMode = b.dataset.mode;
+    try{ localStorage.setItem(THEME_KEY, themeMode); }catch(e){}
+    applyTheme(themeMode);
+  }));
+  if(window.matchMedia) window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { if(themeMode === "auto") applyTheme("auto"); });
+  applyTheme(themeMode);
+
+  const sortSel = document.getElementById("sortSel");
+  Object.entries(SORTS).forEach(([v, t]) => { const o = document.createElement("option"); o.value = v; o.textContent = t; sortSel.appendChild(o); });
+  sortSel.value = sortMode;
+  sortSel.addEventListener("change", () => {
+    sortMode = sortSel.value;
+    frozenOrder = null;
+    try{ localStorage.setItem(SORT_KEY, sortMode); }catch(e){}
+    render();
+  });
+
+  render();
+</script>
+</body>
+</html>
